@@ -165,7 +165,7 @@
   </aside>
 </div>
 
-<p class="ver">Poupée de Colmar ― v0.3.1 ／ タブ位置と実績表示の調整</p>
+<p class="ver">Poupée de Colmar ― v0.4.0 ／ アイテム表示条件（解放制）</p>
 <div id="toast" role="status"></div>
 
 <dialog id="offlineDialog">
@@ -335,9 +335,40 @@ function showToast(msg){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 3200);
 }
+// --- アイテムの表示条件（解放制） ---
+// 自動：最初のアイテムは最初から。前のアイテムを10個所持で次のアイテムを表示する
+const GEN_UNLOCK_COUNT = 10;
+function genVisible(index){
+  if(index <= 0) return true;
+  const prev = GENERATORS[index - 1];
+  return (state.gens[prev.id]||0) >= GEN_UNLOCK_COUNT;
+}
+// 強化：強化対象のアイテムを所持していれば表示する
+//  - 対象が自動アイテムの強化 → そのアイテムを1個以上所持
+//  - 全体強化 → 自動アイテムをどれか1個以上所持（対象＝工房全体）
+//  - タップ強化 → 対象は少女（タップ）自体なので、未購入のうち一番先のものだけを常時表示する（絹の手袋など）
+function upgradeVisible(u){
+  if(state.upgrades[u.id]) return false;
+  if(u.type === "gen") return (state.gens[u.target]||0) >= 1;
+  if(u.type === "global") return totalGens() >= 1;
+  if(u.type === "click"){
+    const first = UPGRADES.find(x=>x.type==="click" && !state.upgrades[x.id]);
+    return first && first.id === u.id;
+  }
+  return true;
+}
 function renderShop(){
   const la = $("listAuto"); la.innerHTML = "";
-  for(const g of GENERATORS){
+  let nextLockedHint = null;
+  GENERATORS.forEach((g, index)=>{
+    if(!genVisible(index)){
+      if(!nextLockedHint){
+        const prev = GENERATORS[index - 1];
+        const left = GEN_UNLOCK_COUNT - (state.gens[prev.id]||0);
+        nextLockedHint = { prevName: prev.name, left };
+      }
+      return;
+    }
     const cost = genCost(g), own = state.gens[g.id]||0;
     const mi = milestoneInfo(g.id);
     const badge = mi.level > 0 ? `<span class="badge">効率 ×${mi.mult}</span>` : "";
@@ -353,12 +384,20 @@ function renderShop(){
       checkAchievements(true);
     } };
     la.appendChild(b);
+  });
+  if(nextLockedHint){
+    const hint = document.createElement("p");
+    hint.style.cssText = "color:var(--muted);font-size:12px;text-align:center;margin:6px 0 2px";
+    hint.textContent = `🔒 次のアイテムまで：${nextLockedHint.prevName} あと ${nextLockedHint.left}個（10個で解放）`;
+    la.appendChild(hint);
   }
   const lu = $("listUp"); lu.innerHTML = "";
-  let any = false;
+  let any = false, anyVisible = false;
   for(const u of UPGRADES){
     if(state.upgrades[u.id]) continue;
     any = true;
+    if(!upgradeVisible(u)) continue;
+    anyVisible = true;
     const b = document.createElement("button");
     b.className = "item"; b.disabled = state.hearts < u.cost;
     b.innerHTML = `<span class="emoji">${u.emoji}</span><span class="main"><span class="name">${u.name}</span><div class="desc">${u.desc}</div></span><span class="cost">${fmt(u.cost)} ♥</span>`;
@@ -368,6 +407,7 @@ function renderShop(){
     lu.appendChild(b);
   }
   if(!any) lu.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center">購入できる強化はすべて揃いました ✨</p>`;
+  else if(!anyVisible) lu.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center">強化は、対象のアイテムを持つと表示されます</p>`;
   // 実績タブ：種類ごとに「次の1件」だけを表示する
   const lc = $("listAch"); lc.innerHTML = "";
   const head = document.createElement("p");
