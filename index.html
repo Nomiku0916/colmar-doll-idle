@@ -39,6 +39,10 @@
   .ach .desc{font-size:12px;color:var(--muted);margin-top:2px}
   .ach .state{font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap}
   .ach:not(.unlocked) .state{color:var(--muted);font-weight:400}
+  #perleBadge{position:absolute;left:12px;top:12px;z-index:6;background:#fff;border:1px solid var(--gold);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;box-shadow:0 4px 12px rgba(90,60,30,.12)}
+  #perleBadge small{display:block;font-size:10px;font-weight:400;color:var(--muted);letter-spacing:.08em}
+  .doll-name{text-align:center;font-size:17px;letter-spacing:.28em;color:var(--rose-dark);margin-top:2px;position:relative;z-index:1}
+  .doll-name::before,.doll-name::after{content:"―";color:var(--gold);margin:0 8px}
   .stage{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:18px 14px 10px;box-shadow:0 8px 30px rgba(90,60,30,.12);position:relative;overflow:hidden}
   .houses{position:absolute;left:0;right:0;bottom:0;opacity:.16;pointer-events:none}
   .counter{text-align:center;position:relative;z-index:1}
@@ -94,6 +98,7 @@
     <svg class="houses" viewBox="0 0 600 110" preserveAspectRatio="none" width="100%" height="110" aria-hidden="true">
       <path fill="#7a5a3a" d="M0 110V60l30-18 30 18v50zM70 110V45l35-22 35 22v65zM150 110V55l28-15 28 15v55zM215 110V38l38-24 38 24v72zM300 110V58l30-16 30 16v52zM370 110V42l34-20 34 20v68zM448 110V56l27-14 27 14v54zM512 110V40l40-22 40 22v70z"/>
     </svg>
+    <div id="perleBadge" title="ペルルコイン（ペルルからもらえるコイン）">🪙 <span id="perleCoins">0</span><small>ペルルコイン</small></div>
     <div class="counter"><div class="hearts"><span id="hearts">0</span> <small>♥</small></div></div>
     <div class="per">タップ <b id="perClick">1</b> ♥ &nbsp;／&nbsp; 自動 <b id="perSec">0</b> ♥/秒</div>
 
@@ -135,7 +140,8 @@
         <defs><pattern id="lace" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="#fff"/></pattern></defs>
       </svg>
     </div>
-    <div class="hint">少女に触れてみてください ― ♥ が集まります</div>
+    <div class="doll-name">ペルル</div>
+    <div class="hint">ペルルに触れてみてください ― ♥ が集まります</div>
     <div class="stats">
       <span>総タップ <b id="statClicks">0</b>回</span>
       <span>累計 <b id="statTotal">0</b> ♥</span>
@@ -165,7 +171,7 @@
   </aside>
 </div>
 
-<p class="ver">Poupée de Colmar ― v0.4.0 ／ アイテム表示条件（解放制）</p>
+<p class="ver">Poupée de Colmar ― v0.5.0 ／ ペルルコイン</p>
 <div id="toast" role="status"></div>
 
 <dialog id="offlineDialog">
@@ -244,32 +250,45 @@ function seriesState(s){
   return { value:v, achievedCount, achievedMax, next: nextTarget === undefined ? null : s.item(nextTarget), done: nextTarget === undefined };
 }
 function totalAchievedCount(){ return ACH_SERIES.reduce((sum,s)=>sum + seriesState(s).achievedCount, 0); }
+// ペルルコイン：実績を1件解除するごとに、ペルルから1枚もらえる。今は「貯めるだけ」で、使い道（バフ・着替え）は今後実装する
+const PERLE_PER_ACHIEVEMENT = 1;
+let loadWasLegacySave = false; // achCount を持たない旧セーブかどうか（初回だけ、過去の解除分をまとめて付与するため）
 function checkAchievements(notify){
-  if(!state.achievements || typeof state.achievements !== "object") state.achievements = {};
-  let changed = false;
+  if(!state.achCount || typeof state.achCount !== "object") state.achCount = {};
+  if(typeof state.perleCoins !== "number") state.perleCoins = 0;
+  if(typeof state.perleTotalEarned !== "number") state.perleTotalEarned = 0;
+  let changed = false, granted = 0;
   for(const s of ACH_SERIES){
     const st = seriesState(s);
-    const notified = typeof state.achievements[s.key] === "number" ? state.achievements[s.key] : 0;
-    if(st.achievedMax > notified){
-      state.achievements[s.key] = st.achievedMax; changed = true;
-      if(notify) showToast(`🏆 実績解除：${s.item(st.achievedMax).name}`);
+    const counted = typeof state.achCount[s.key] === "number" ? state.achCount[s.key] : 0;
+    if(st.achievedCount > counted){
+      const diff = st.achievedCount - counted;
+      state.achCount[s.key] = st.achievedCount;
+      const coins = diff * PERLE_PER_ACHIEVEMENT;
+      state.perleCoins += coins; state.perleTotalEarned += coins; granted += coins;
+      changed = true;
+      if(notify) showToast(`🏆 実績解除：${s.item(st.achievedMax).name} ― ペルルコイン +${coins} 🪙`);
     }
   }
   if(changed) save();
-  return changed;
+  return granted;
 }
 
 let state = freshState();
 function freshState(){
   return { hearts:0, totalHearts:0, totalClicks:0, startedAt:Date.now(), lastSeen:Date.now(),
-           gens:{}, upgrades:{}, clickMult:1, achievements:{} };
+           gens:{}, upgrades:{}, clickMult:1, achievements:{}, achCount:{}, perleCoins:0, perleTotalEarned:0 };
 }
 function load(){
   try{
     const raw = localStorage.getItem(SAVE_KEY);
     if(!raw) return;
     const s = JSON.parse(raw);
-    if(s && typeof s.hearts === "number") state = Object.assign(freshState(), s);
+    if(s && typeof s.hearts === "number"){
+      loadWasLegacySave = !("achCount" in s); // 旧セーブには解除件数の記録がない
+      state = Object.assign(freshState(), s);
+      if(loadWasLegacySave) state.achCount = {}; // 過去の解除分は読み込み直後のチェックでまとめてコイン化する
+    }
     // オフライン収益（最大8時間）
     const awaySec = Math.min((Date.now() - (state.lastSeen||Date.now()))/1000, 8*3600);
     const gain = perSec() * awaySec;
@@ -412,7 +431,7 @@ function renderShop(){
   const lc = $("listAch"); lc.innerHTML = "";
   const head = document.createElement("p");
   head.style.cssText = "color:var(--muted);font-size:13px;text-align:center;margin:2px 0 10px";
-  head.textContent = "種類ごとに、次に目指す実績を1つだけ表示しています";
+  head.textContent = `種類ごとに、次に目指す実績を1つだけ表示しています。解除するとペルルから「ペルルコイン」が1枚もらえます（所持 ${Math.floor(state.perleCoins||0)}枚 ／ 累計 ${Math.floor(state.perleTotalEarned||0)}枚）`;
   lc.appendChild(head);
   for(const s of ACH_SERIES){
     const st = seriesState(s);
@@ -425,7 +444,7 @@ function renderShop(){
       const a = st.next;
       const pct = Math.max(0, Math.min(100, Math.floor(st.value / a.target * 100)));
       row.className = "ach";
-      row.innerHTML = `<span class="emoji">${a.emoji}</span><span class="main"><span class="name">${a.name}</span><div class="desc">${s.format(a.target)}${st.achievedCount ? ` ・ この種類で ${st.achievedCount}件達成済み` : ""}</div><div class="prog"><i style="width:${pct}%"></i></div><div class="prog-text">${fmt(Math.min(st.value, a.target))} / ${fmt(a.target)}</div></span><span class="state">${pct}%</span>`;
+      row.innerHTML = `<span class="emoji">${a.emoji}</span><span class="main"><span class="name">${a.name}</span><div class="desc">${s.format(a.target)}${st.achievedCount ? ` ・ この種類で ${st.achievedCount}件達成済み` : ""} ・ 報酬 🪙×1</div><div class="prog"><i style="width:${pct}%"></i></div><div class="prog-text">${fmt(Math.min(st.value, a.target))} / ${fmt(a.target)}</div></span><span class="state">${pct}%</span>`;
     }
     lc.appendChild(row);
   }
@@ -433,6 +452,7 @@ function renderShop(){
   $("railAch").innerHTML = unlockedCount > 0 ? `<span class="dot"></span>🏆 実績 ${unlockedCount}` : "🏆 実績";
 }
 function renderAll(){
+  $("perleCoins").textContent = Math.floor(state.perleCoins||0).toLocaleString("ja-JP");
   $("hearts").textContent = fmt(state.hearts);
   $("perClick").textContent = fmt(perClick());
   $("perSec").textContent = fmt(perSec());
@@ -491,7 +511,12 @@ $("closeMenu").onclick = ()=>showMenuSection(null);
 $("resetBtn").onclick = ()=>{ if(confirm("本当に最初からやり直しますか？ 集めた ♥ はすべて消えます。")){ localStorage.removeItem(SAVE_KEY); state = freshState(); save(); renderAll(); } };
 
 // メインループ（0.1秒刻みで滑らかに加算、表示更新は毎回・ショップ再描画は1秒ごと）
-load(); checkAchievements(false); renderAll();
+load();
+const legacyGranted = checkAchievements(false);
+renderAll();
+if(loadWasLegacySave && legacyGranted > 0){
+  setTimeout(()=>showToast(`💝 ペルルからの贈り物：これまでの実績 ${legacyGranted}件分、ペルルコインを ${legacyGranted}枚 もらいました`), 600);
+}
 let shopTimer = 0;
 setInterval(()=>{
   const gain = perSec() * 0.1;
@@ -499,7 +524,7 @@ setInterval(()=>{
   $("hearts").textContent = fmt(state.hearts);
   $("statTotal").textContent = fmt(state.totalHearts);
   $("statTime").textContent = fmtTime((Date.now()-state.startedAt)/1000);
-  if(++shopTimer >= 10){ shopTimer = 0; checkAchievements(true); if(!$("menuPanel").hidden) renderShop(); }
+  if(++shopTimer >= 10){ shopTimer = 0; checkAchievements(true); $("perleCoins").textContent = Math.floor(state.perleCoins||0).toLocaleString("ja-JP"); if(!$("menuPanel").hidden) renderShop(); }
 }, 100);
 setInterval(save, 10000);
 window.addEventListener("beforeunload", save);
