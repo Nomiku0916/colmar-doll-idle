@@ -16,8 +16,29 @@
   header h1{margin:0;font-size:26px;letter-spacing:.08em;font-weight:600}
   header h1 span{color:var(--rose-dark)}
   header p{margin:6px 0 0;color:var(--muted);font-size:13px;letter-spacing:.12em}
-  .wrap{max-width:1080px;margin:0 auto;padding:10px 14px 28px;display:grid;grid-template-columns:1fr 380px;gap:18px}
-  @media(max-width:820px){.wrap{grid-template-columns:1fr}}
+  .wrap{max-width:1080px;margin:0 auto;padding:10px 52px 28px 14px;display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .wrap.menu-open{grid-template-columns:1fr 380px}
+  @media(max-width:900px){.wrap.menu-open{grid-template-columns:1fr}}
+  /* 右端に収納されるメニューの取っ手（レール） */
+  #rail{position:fixed;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:40}
+  #rail button{writing-mode:vertical-rl;letter-spacing:.18em;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-right:none;border-radius:12px 0 0 12px;padding:14px 8px;font-family:inherit;font-size:14px;cursor:pointer;box-shadow:-4px 4px 14px rgba(90,60,30,.14)}
+  #rail button.active{background:var(--rose);color:#fff;border-color:var(--rose)}
+  #rail button .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rose);margin-bottom:6px}
+  #rail button.active .dot{background:#fff}
+  .panel{animation:slideIn .22s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .panel-head h2{margin:0;font-size:18px}
+  #closeMenu{background:#fff;border:1px solid var(--line);border-radius:999px;width:34px;height:34px;cursor:pointer;font-size:15px;color:var(--muted)}
+  .ach{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .ach .emoji{font-size:24px;width:34px;text-align:center;filter:grayscale(1);opacity:.45}
+  .ach.unlocked .emoji{filter:none;opacity:1}
+  .ach.unlocked{border-color:var(--gold);background:#fffdf4}
+  .ach .main{flex:1;min-width:0}
+  .ach .name{font-weight:700;font-size:14px}
+  .ach .desc{font-size:12px;color:var(--muted);margin-top:2px}
+  .ach .state{font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap}
+  .ach:not(.unlocked) .state{color:var(--muted);font-weight:400}
   .stage{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:18px 14px 10px;box-shadow:0 8px 30px rgba(90,60,30,.12);position:relative;overflow:hidden}
   .houses{position:absolute;left:0;right:0;bottom:0;opacity:.16;pointer-events:none}
   .counter{text-align:center;position:relative;z-index:1}
@@ -68,7 +89,7 @@
   <p>1910年 ― フランス、コルマール ― 球体関節人形と暮らす小さな工房</p>
 </header>
 
-<div class="wrap">
+<div class="wrap" id="wrap">
   <section class="stage" id="stage">
     <svg class="houses" viewBox="0 0 600 110" preserveAspectRatio="none" width="100%" height="110" aria-hidden="true">
       <path fill="#7a5a3a" d="M0 110V60l30-18 30 18v50zM70 110V45l35-22 35 22v65zM150 110V55l28-15 28 15v55zM215 110V38l38-24 38 24v72zM300 110V58l30-16 30 16v52zM370 110V42l34-20 34 20v68zM448 110V56l27-14 27 14v54zM512 110V40l40-22 40 22v70z"/>
@@ -122,20 +143,29 @@
     </div>
   </section>
 
-  <aside class="panel">
+  <aside class="panel" id="menuPanel" hidden>
+    <div class="panel-head"><h2 id="menuTitle">🏠 工房・自動</h2><button id="closeMenu" aria-label="メニューを閉じる">✕</button></div>
     <div class="tabs">
-      <button id="tabAuto" class="active">🏠 工房・自動</button>
+      <button id="tabAuto" class="active">🏠 自動</button>
       <button id="tabUp">✨ 強化</button>
+      <button id="tabAch">🏆 実績</button>
     </div>
     <div id="listAuto"></div>
     <div id="listUp" style="display:none"></div>
+    <div id="listAch" style="display:none"></div>
     <p class="foot">各アイテムは <b>20個買うごとに生産効率が2倍</b> になります（20個で×2、40個で×4、60個で×8…）。強化の倍率とも掛け算で重なります。<br>
     データはこの端末に自動保存されます（10秒ごと＋閉じる時）。倍率は所有数から自動で復元されるので、セーブし直しても消えません。<br>
     離れている間も工房は動き続けます（最大8時間分）。<br>
     <button id="resetBtn">最初からやり直す</button></p>
   </aside>
 </div>
-<p class="ver">Poupée de Colmar ― v0.2.0 ／ 20個ごとの効率2倍システム搭載</p>
+
+<nav id="rail" aria-label="メニュー">
+  <button data-menu="auto">🏠 自動</button>
+  <button data-menu="up">✨ 強化</button>
+  <button data-menu="ach" id="railAch">🏆 実績</button>
+</nav>
+<p class="ver">Poupée de Colmar ― v0.3.0 ／ 右端ドロワーメニュー＋実績</p>
 <div id="toast" role="status"></div>
 
 <dialog id="offlineDialog">
@@ -171,10 +201,50 @@ const UPGRADES = [
   { id:"moon",    emoji:"🌙", name:"月夜の約束",   desc:"すべての自動生産 ×2",     cost:50000000,   type:"global", mult:2 },
 ];
 
+// 実績：metric は判定に使う統計、target に達したら解除。進捗は統計から導出し、解除済みIDだけをセーブする
+const ACHIEVEMENTS = [
+  { id:"click1",   emoji:"👆", name:"はじめてのタッチ",   desc:"総タップ 1回",        metric:"clicks", target:1 },
+  { id:"click100", emoji:"🖐️", name:"指先の散歩",         desc:"総タップ 100回",      metric:"clicks", target:100 },
+  { id:"click1000",emoji:"🎹", name:"ピアノのような指",   desc:"総タップ 1,000回",    metric:"clicks", target:1000 },
+  { id:"click10000",emoji:"⚡", name:"稲妻の指先",        desc:"総タップ 10,000回",   metric:"clicks", target:10000 },
+  { id:"click100000",emoji:"🌪️", name:"嵐を呼ぶタッチ",  desc:"総タップ 100,000回",  metric:"clicks", target:100000 },
+  { id:"heart100", emoji:"💗", name:"小さなときめき",     desc:"累計生産 100 ♥",      metric:"total", target:100 },
+  { id:"heart10000",emoji:"💖", name:"胸いっぱいの午後",  desc:"累計生産 10,000 ♥",   metric:"total", target:10000 },
+  { id:"heart1000000",emoji:"💝", name:"百万のハート",    desc:"累計生産 100万 ♥",    metric:"total", target:1000000 },
+  { id:"heart100000000",emoji:"👑", name:"コルマールの女王", desc:"累計生産 1億 ♥",   metric:"total", target:100000000 },
+  { id:"heart10000000000",emoji:"🌹", name:"薔薇色の伝説", desc:"累計生産 100億 ♥",  metric:"total", target:10000000000 },
+  { id:"gen1",     emoji:"🎀", name:"最初の一品",         desc:"アイテムを初めて買う（合計1個）", metric:"gens", target:1 },
+  { id:"gen20",    emoji:"🧺", name:"工房らしくなってきた", desc:"アイテム合計 20個（最初の効率2倍が見えてくる）", metric:"gens", target:20 },
+  { id:"gen100",   emoji:"🏠", name:"立派なアトリエ",     desc:"アイテム合計 100個",  metric:"gens", target:100 },
+  { id:"gen300",   emoji:"🏰", name:"街いちばんの工房",   desc:"アイテム合計 300個",  metric:"gens", target:300 },
+  { id:"perSec100",emoji:"⏱️", name:"秒速100♥",          desc:"自動生産 100 ♥/秒 に到達", metric:"persec", target:100 },
+  { id:"perSec10000",emoji:"🚂", name:"特急コルマール号", desc:"自動生産 10,000 ♥/秒 に到達", metric:"persec", target:10000 },
+];
+function totalGens(){ return GENERATORS.reduce((s,g)=>s+(state.gens[g.id]||0),0); }
+function achValue(a){
+  if(a.metric==="clicks") return Math.floor(state.totalClicks);
+  if(a.metric==="total")  return state.totalHearts;
+  if(a.metric==="gens")   return totalGens();
+  if(a.metric==="persec") return perSec();
+  return 0;
+}
+function checkAchievements(notify){
+  if(!state.achievements) state.achievements = {};
+  let changed = false;
+  for(const a of ACHIEVEMENTS){
+    if(!state.achievements[a.id] && achValue(a) >= a.target){
+      state.achievements[a.id] = Date.now(); changed = true;
+      if(notify) showToast(`🏆 実績解除：${a.name}`);
+    }
+  }
+  if(changed) save();
+  return changed;
+}
+
 let state = freshState();
 function freshState(){
   return { hearts:0, totalHearts:0, totalClicks:0, startedAt:Date.now(), lastSeen:Date.now(),
-           gens:{}, upgrades:{}, clickMult:1 };
+           gens:{}, upgrades:{}, clickMult:1, achievements:{} };
 }
 function load(){
   try{
@@ -262,6 +332,7 @@ function renderShop(){
       const now = milestoneInfo(g.id);
       save(); renderAll();
       if(now.level > mi.level) showToast(`🎉 ${g.name} が ${now.own}個に到達！ 生産効率が ×${now.mult} になりました`);
+      checkAchievements(true);
     } };
     la.appendChild(b);
   }
@@ -279,6 +350,24 @@ function renderShop(){
     lu.appendChild(b);
   }
   if(!any) lu.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center">購入できる強化はすべて揃いました ✨</p>`;
+  // 実績タブ
+  const lc = $("listAch"); lc.innerHTML = "";
+  const unlockedCount = ACHIEVEMENTS.filter(a=>state.achievements && state.achievements[a.id]).length;
+  const head = document.createElement("p");
+  head.style.cssText = "color:var(--muted);font-size:13px;text-align:center;margin:2px 0 10px";
+  head.textContent = `解除済み ${unlockedCount} / ${ACHIEVEMENTS.length}`;
+  lc.appendChild(head);
+  for(const a of ACHIEVEMENTS){
+    const unlocked = !!(state.achievements && state.achievements[a.id]);
+    const val = achValue(a);
+    const pct = Math.max(0, Math.min(100, Math.floor(val / a.target * 100)));
+    const row = document.createElement("div");
+    row.className = "ach" + (unlocked ? " unlocked" : "");
+    row.innerHTML = `<span class="emoji">${a.emoji}</span><span class="main"><span class="name">${a.name}</span><div class="desc">${a.desc}</div>${unlocked ? "" : `<div class="prog"><i style="width:${pct}%"></i></div><div class="prog-text">${fmt(Math.min(val, a.target))} / ${fmt(a.target)}</div>`}</span><span class="state">${unlocked ? "✔ 解除" : pct + "%"}</span>`;
+    lc.appendChild(row);
+  }
+  // 実績タブのレールに未解除→解除の変化が分かるよう、解除数に応じて目印を出す
+  $("railAch").innerHTML = unlockedCount > 0 ? `<span class="dot"></span>🏆 実績 ${unlockedCount}` : "🏆 実績";
 }
 function renderAll(){
   $("hearts").textContent = fmt(state.hearts);
@@ -301,16 +390,45 @@ $("doll").addEventListener("pointerdown", (e)=>{
   stage.appendChild(f); setTimeout(()=>f.remove(), 950);
   const d = $("doll"); d.classList.remove("bounce"); void d.offsetWidth; d.classList.add("bounce");
   renderAll();
+  checkAchievements(true);
 });
 
-// タブ
-$("tabAuto").onclick = ()=>{ $("tabAuto").classList.add("active"); $("tabUp").classList.remove("active"); $("listAuto").style.display=""; $("listUp").style.display="none"; };
-$("tabUp").onclick   = ()=>{ $("tabUp").classList.add("active"); $("tabAuto").classList.remove("active"); $("listUp").style.display=""; $("listAuto").style.display="none"; };
+// --- ドロワーメニュー（右端レール） ---
+// パネルはレイアウト内に出る（被さらない）ので、開いたままでもドールをタップできる
+const MENU_TITLES = { auto:"🏠 工房・自動", up:"✨ 強化", ach:"🏆 実績" };
+let currentMenu = null; // null = 閉じている
+function showMenuSection(name){
+  currentMenu = name;
+  const open = !!name;
+  $("menuPanel").hidden = !open;
+  $("wrap").classList.toggle("menu-open", open);
+  $("tabAuto").classList.toggle("active", name==="auto");
+  $("tabUp").classList.toggle("active", name==="up");
+  $("tabAch").classList.toggle("active", name==="ach");
+  $("listAuto").style.display = name==="auto" ? "" : "none";
+  $("listUp").style.display   = name==="up"   ? "" : "none";
+  $("listAch").style.display  = name==="ach"  ? "" : "none";
+  if(open) $("menuTitle").textContent = MENU_TITLES[name];
+  document.querySelectorAll("#rail button").forEach(b=>{
+    b.classList.toggle("active", b.dataset.menu === name);
+  });
+  if(open) renderShop();
+}
+function toggleMenu(name){
+  showMenuSection(currentMenu === name ? null : name);
+}
+document.querySelectorAll("#rail button").forEach(b=>{
+  b.onclick = ()=>toggleMenu(b.dataset.menu);
+});
+$("tabAuto").onclick = ()=>showMenuSection("auto");
+$("tabUp").onclick   = ()=>showMenuSection("up");
+$("tabAch").onclick  = ()=>showMenuSection("ach");
+$("closeMenu").onclick = ()=>showMenuSection(null);
 
 $("resetBtn").onclick = ()=>{ if(confirm("本当に最初からやり直しますか？ 集めた ♥ はすべて消えます。")){ localStorage.removeItem(SAVE_KEY); state = freshState(); save(); renderAll(); } };
 
 // メインループ（0.1秒刻みで滑らかに加算、表示更新は毎回・ショップ再描画は1秒ごと）
-load(); renderAll();
+load(); checkAchievements(false); renderAll();
 let shopTimer = 0;
 setInterval(()=>{
   const gain = perSec() * 0.1;
@@ -318,7 +436,7 @@ setInterval(()=>{
   $("hearts").textContent = fmt(state.hearts);
   $("statTotal").textContent = fmt(state.totalHearts);
   $("statTime").textContent = fmtTime((Date.now()-state.startedAt)/1000);
-  if(++shopTimer >= 10){ shopTimer = 0; renderShop(); }
+  if(++shopTimer >= 10){ shopTimer = 0; checkAchievements(true); if(!$("menuPanel").hidden) renderShop(); }
 }, 100);
 setInterval(save, 10000);
 window.addEventListener("beforeunload", save);
