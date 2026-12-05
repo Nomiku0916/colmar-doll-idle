@@ -21,7 +21,11 @@
   @media(max-width:900px){.wrap.menu-open{grid-template-columns:1fr}}
   /* メニューの取っ手（レール）：画面端ではなく、ステージ（明るい四角）の内枠の右端内側に置く */
   #rail{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:6}
-  #rail button{writing-mode:vertical-rl;letter-spacing:.18em;background:rgba(255,248,236,.94);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 8px;font-family:inherit;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(90,60,30,.14)}
+  #rail button{writing-mode:vertical-rl;letter-spacing:.12em;background:rgba(255,248,236,.94);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 7px;font-family:inherit;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(90,60,30,.14)}
+  .tabs{flex-wrap:wrap}
+  .tabs button{flex:1 1 30%}
+  .inv-note{color:var(--muted);font-size:12px;text-align:center;line-height:1.7;margin:10px 0 2px}
+  #debugLog{font-size:12px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;min-height:18px;margin-top:4px;white-space:pre-line}
   #rail button.active{background:var(--rose);color:#fff;border-color:var(--rose)}
   #rail button .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rose);margin-bottom:6px}
   #rail button.active .dot{background:#fff}
@@ -151,6 +155,8 @@
       <button data-menu="auto">🏠 自動</button>
       <button data-menu="up">✨ 強化</button>
       <button data-menu="ach" id="railAch">🏆 実績</button>
+      <button data-menu="items">🎒 もちもの</button>
+      <button data-menu="debug">🛠 デバッグ</button>
     </nav>
   </section>
 
@@ -160,10 +166,19 @@
       <button id="tabAuto" class="active">🏠 自動</button>
       <button id="tabUp">✨ 強化</button>
       <button id="tabAch">🏆 実績</button>
+      <button id="tabItems">🎒 もちもの</button>
+      <button id="tabDebug">🛠 デバッグ</button>
     </div>
     <div id="listAuto"></div>
     <div id="listUp" style="display:none"></div>
     <div id="listAch" style="display:none"></div>
+    <div id="listItems" style="display:none"></div>
+    <div id="listDebug" style="display:none">
+      <p style="color:var(--muted);font-size:13px;text-align:center;margin:2px 0 10px">テスト用ボタンです。押すと即座に反映され、実績とペルルコインも通常どおり判定されます。</p>
+      <button class="item" id="debugClickBtn"><span class="emoji">👆</span><span class="main"><span class="name">クリック1000回分</span><div class="desc">総タップ +1,000回 ／ ♥ は現在のタップ効果 ×1,000回分</div></span></button>
+      <button class="item" id="debugHeartBtn"><span class="emoji">💝</span><span class="main"><span class="name">100万 ♥ 入手</span><div class="desc">♥ +1,000,000（累計生産にも加算）</div></span></button>
+      <div id="debugLog">まだ操作していません</div>
+    </div>
     <p class="foot">各アイテムは <b>20個買うごとに生産効率が2倍</b> になります（20個で×2、40個で×4、60個で×8…）。強化の倍率とも掛け算で重なります。<br>
     データはこの端末に自動保存されます（10秒ごと＋閉じる時）。倍率は所有数から自動で復元されるので、セーブし直しても消えません。<br>
     離れている間も工房は動き続けます（最大8時間分）。<br>
@@ -171,7 +186,7 @@
   </aside>
 </div>
 
-<p class="ver">Poupée de Colmar ― v0.5.0 ／ ペルルコイン</p>
+<p class="ver">Poupée de Colmar ― v0.6.0 ／ もちもの・デバッグタブ</p>
 <div id="toast" role="status"></div>
 
 <dialog id="offlineDialog">
@@ -450,6 +465,16 @@ function renderShop(){
   }
   const unlockedCount = totalAchievedCount();
   $("railAch").innerHTML = unlockedCount > 0 ? `<span class="dot"></span>🏆 実績 ${unlockedCount}` : "🏆 実績";
+  // もちもの：今はペルルコインだけ。ショップ購入品やクラフト素材は今後ここへ入る
+  const li = $("listItems"); li.innerHTML = "";
+  const coin = document.createElement("div");
+  coin.className = "item"; coin.style.cursor = "default";
+  coin.innerHTML = `<span class="emoji">🪙</span><span class="main"><span class="name">ペルルコイン</span><div class="desc">ペルルからもらえるコイン。実績を解除すると1枚手に入ります。<br>使い道（バフ・着替え）はこれから。</div></span><span class="count">×${Math.floor(state.perleCoins||0)}</span>`;
+  li.appendChild(coin);
+  const invNote = document.createElement("p");
+  invNote.className = "inv-note";
+  invNote.textContent = "ショップで買ったアイテムや、クラフトに使うアイテムは今後ここに入ります（準備中）";
+  li.appendChild(invNote);
 }
 function renderAll(){
   $("perleCoins").textContent = Math.floor(state.perleCoins||0).toLocaleString("ja-JP");
@@ -478,7 +503,7 @@ $("doll").addEventListener("pointerdown", (e)=>{
 
 // --- ドロワーメニュー（右端レール） ---
 // パネルはレイアウト内に出る（被さらない）ので、開いたままでもドールをタップできる
-const MENU_TITLES = { auto:"🏠 工房・自動", up:"✨ 強化", ach:"🏆 実績" };
+const MENU_TITLES = { auto:"🏠 工房・自動", up:"✨ 強化", ach:"🏆 実績", items:"🎒 もちもの", debug:"🛠 デバッグ" };
 let currentMenu = null; // null = 閉じている
 function showMenuSection(name){
   currentMenu = name;
@@ -488,9 +513,13 @@ function showMenuSection(name){
   $("tabAuto").classList.toggle("active", name==="auto");
   $("tabUp").classList.toggle("active", name==="up");
   $("tabAch").classList.toggle("active", name==="ach");
-  $("listAuto").style.display = name==="auto" ? "" : "none";
-  $("listUp").style.display   = name==="up"   ? "" : "none";
-  $("listAch").style.display  = name==="ach"  ? "" : "none";
+  $("tabItems").classList.toggle("active", name==="items");
+  $("tabDebug").classList.toggle("active", name==="debug");
+  $("listAuto").style.display  = name==="auto"  ? "" : "none";
+  $("listUp").style.display    = name==="up"    ? "" : "none";
+  $("listAch").style.display   = name==="ach"   ? "" : "none";
+  $("listItems").style.display = name==="items" ? "" : "none";
+  $("listDebug").style.display = name==="debug" ? "" : "none";
   if(open) $("menuTitle").textContent = MENU_TITLES[name];
   document.querySelectorAll("#rail button").forEach(b=>{
     b.classList.toggle("active", b.dataset.menu === name);
@@ -506,7 +535,30 @@ document.querySelectorAll("#rail button").forEach(b=>{
 $("tabAuto").onclick = ()=>showMenuSection("auto");
 $("tabUp").onclick   = ()=>showMenuSection("up");
 $("tabAch").onclick  = ()=>showMenuSection("ach");
+$("tabItems").onclick = ()=>showMenuSection("items");
+$("tabDebug").onclick = ()=>showMenuSection("debug");
 $("closeMenu").onclick = ()=>showMenuSection(null);
+
+// --- デバッグ ---
+function debugLog(msg){ const el = $("debugLog"); if(el) el.textContent = msg; }
+$("debugClickBtn").onclick = ()=>{
+  const n = 1000, gain = perClick() * n;
+  state.totalClicks += n; state.hearts += gain; state.totalHearts += gain;
+  save(); renderAll();
+  const granted = checkAchievements(true);
+  $("perleCoins").textContent = Math.floor(state.perleCoins||0).toLocaleString("ja-JP");
+  debugLog(`クリック${n}回分を実行：♥ +${fmt(gain)}（総タップ ${Math.floor(state.totalClicks).toLocaleString("ja-JP")}回）${granted ? `\n実績解除でペルルコイン +${granted} 🪙` : ""}`);
+  renderShop();
+};
+$("debugHeartBtn").onclick = ()=>{
+  const gain = 1000000;
+  state.hearts += gain; state.totalHearts += gain;
+  save(); renderAll();
+  const granted = checkAchievements(true);
+  $("perleCoins").textContent = Math.floor(state.perleCoins||0).toLocaleString("ja-JP");
+  debugLog(`100万 ♥ を入手：♥ +${fmt(gain)}（所持 ${fmt(state.hearts)} ♥）${granted ? `\n実績解除でペルルコイン +${granted} 🪙` : ""}`);
+  renderShop();
+};
 
 $("resetBtn").onclick = ()=>{ if(confirm("本当に最初からやり直しますか？ 集めた ♥ はすべて消えます。")){ localStorage.removeItem(SAVE_KEY); state = freshState(); save(); renderAll(); } };
 
