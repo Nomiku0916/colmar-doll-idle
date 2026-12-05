@@ -162,13 +162,6 @@
 
   <aside class="panel" id="menuPanel" hidden>
     <div class="panel-head"><h2 id="menuTitle">🏠 工房・自動</h2><button id="closeMenu" aria-label="メニューを閉じる">✕</button></div>
-    <div class="tabs">
-      <button id="tabAuto" class="active">🏠 自動</button>
-      <button id="tabUp">✨ 強化</button>
-      <button id="tabAch">🏆 実績</button>
-      <button id="tabItems">🎒 もちもの</button>
-      <button id="tabDebug">🛠 デバッグ</button>
-    </div>
     <div id="listAuto"></div>
     <div id="listUp" style="display:none"></div>
     <div id="listAch" style="display:none"></div>
@@ -186,7 +179,7 @@
   </aside>
 </div>
 
-<p class="ver">Poupée de Colmar ― v0.6.0 ／ もちもの・デバッグタブ</p>
+<p class="ver">Poupée de Colmar ― v0.7.0 ／ タップ青天井化・UI整理</p>
 <div id="toast" role="status"></div>
 
 <dialog id="offlineDialog">
@@ -292,7 +285,7 @@ function checkAchievements(notify){
 let state = freshState();
 function freshState(){
   return { hearts:0, totalHearts:0, totalClicks:0, startedAt:Date.now(), lastSeen:Date.now(),
-           gens:{}, upgrades:{}, clickMult:1, achievements:{}, achCount:{}, perleCoins:0, perleTotalEarned:0 };
+           gens:{}, upgrades:{}, clickMult:1, clickTrain:0, achievements:{}, achCount:{}, perleCoins:0, perleTotalEarned:0 };
 }
 function load(){
   try{
@@ -345,9 +338,15 @@ function perSec(){
   for(const g of GENERATORS) s += (state.gens[g.id]||0) * g.baseRate * genMult(g.id);
   return s * globalMult();
 }
+// タップ生産は青天井：1回買うごとの強化（最大×12）とは別に、繰り返し買える「指先の特訓」で際限なく伸びる
+// 特訓は Lv 制で、1レベルごとにタップ効果 ×2、価格は ×5 で増えていく（上限なし）
+const CLICK_TRAIN_BASE_COST = 100;
+const CLICK_TRAIN_COST_GROWTH = 5;
+function clickTrainLevel(){ return typeof state.clickTrain === "number" ? state.clickTrain : 0; }
+function clickTrainCost(){ return Math.ceil(CLICK_TRAIN_BASE_COST * Math.pow(CLICK_TRAIN_COST_GROWTH, clickTrainLevel())); }
 function perClick(){
-  let m = state.clickMult || 1;
-  return m; // 基本1 × クリック強化の倍率（購入時に clickMult へ反映）
+  const m = state.clickMult || 1; // 優しい指先・絹の手袋・真珠の指輪の倍率
+  return m * Math.pow(2, clickTrainLevel());
 }
 
 function fmt(n){
@@ -426,6 +425,18 @@ function renderShop(){
     la.appendChild(hint);
   }
   const lu = $("listUp"); lu.innerHTML = "";
+  // 繰り返し買えるタップ特訓（青天井・常に表示）
+  {
+    const lv = clickTrainLevel(), tCost = clickTrainCost();
+    const tb = document.createElement("button");
+    tb.className = "item"; tb.disabled = state.hearts < tCost;
+    tb.innerHTML = `<span class="emoji">🖐️</span><span class="main"><span class="name">指先の特訓</span><span class="badge">Lv.${lv}</span><div class="desc">繰り返し買えます（上限なし）。買うたびタップ効果 ×2<br>現在 ${fmt(perClick())} ♥/タップ → 次 ${fmt(perClick()*2)} ♥/タップ</div></span><span class="cost">${fmt(tCost)} ♥</span>`;
+    tb.onclick = ()=>{ if(state.hearts>=clickTrainCost()){
+      state.hearts -= clickTrainCost(); state.clickTrain = clickTrainLevel() + 1;
+      save(); renderAll(); showToast(`🖐️ 指先の特訓 Lv.${state.clickTrain}！ タップ効果が ${fmt(perClick())} ♥ になりました`);
+    } };
+    lu.appendChild(tb);
+  }
   let any = false, anyVisible = false;
   for(const u of UPGRADES){
     if(state.upgrades[u.id]) continue;
@@ -440,8 +451,13 @@ function renderShop(){
       save(); renderAll(); } };
     lu.appendChild(b);
   }
-  if(!any) lu.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center">購入できる強化はすべて揃いました ✨</p>`;
-  else if(!anyVisible) lu.innerHTML = `<p style="color:var(--muted);font-size:13px;text-align:center">強化は、対象のアイテムを持つと表示されます</p>`;
+  {
+    const note = document.createElement("p");
+    note.style.cssText = "color:var(--muted);font-size:12px;text-align:center;margin:6px 0 2px";
+    if(!any) note.textContent = "1回限りの強化はすべて揃いました ✨（指先の特訓はこの先も続けられます）";
+    else if(!anyVisible) note.textContent = "他の強化は、対象のアイテムを持つと表示されます";
+    if(note.textContent) lu.appendChild(note);
+  }
   // 実績タブ：種類ごとに「次の1件」だけを表示する
   const lc = $("listAch"); lc.innerHTML = "";
   const head = document.createElement("p");
@@ -463,8 +479,7 @@ function renderShop(){
     }
     lc.appendChild(row);
   }
-  const unlockedCount = totalAchievedCount();
-  $("railAch").innerHTML = unlockedCount > 0 ? `<span class="dot"></span>🏆 実績 ${unlockedCount}` : "🏆 実績";
+  // レールの実績ボタンには数字を付けない（ボタンは「🏆 実績」のみ）
   // もちもの：今はペルルコインだけ。ショップ購入品やクラフト素材は今後ここへ入る
   const li = $("listItems"); li.innerHTML = "";
   const coin = document.createElement("div");
@@ -510,11 +525,6 @@ function showMenuSection(name){
   const open = !!name;
   $("menuPanel").hidden = !open;
   $("wrap").classList.toggle("menu-open", open);
-  $("tabAuto").classList.toggle("active", name==="auto");
-  $("tabUp").classList.toggle("active", name==="up");
-  $("tabAch").classList.toggle("active", name==="ach");
-  $("tabItems").classList.toggle("active", name==="items");
-  $("tabDebug").classList.toggle("active", name==="debug");
   $("listAuto").style.display  = name==="auto"  ? "" : "none";
   $("listUp").style.display    = name==="up"    ? "" : "none";
   $("listAch").style.display   = name==="ach"   ? "" : "none";
@@ -532,11 +542,6 @@ function toggleMenu(name){
 document.querySelectorAll("#rail button").forEach(b=>{
   b.onclick = ()=>toggleMenu(b.dataset.menu);
 });
-$("tabAuto").onclick = ()=>showMenuSection("auto");
-$("tabUp").onclick   = ()=>showMenuSection("up");
-$("tabAch").onclick  = ()=>showMenuSection("ach");
-$("tabItems").onclick = ()=>showMenuSection("items");
-$("tabDebug").onclick = ()=>showMenuSection("debug");
 $("closeMenu").onclick = ()=>showMenuSection(null);
 
 // --- デバッグ ---
